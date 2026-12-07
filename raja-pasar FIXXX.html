@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raja Pasar: Simulator Toko Aritmatika</title>
+<style>
+  :root{
+    --wood:#8a5a2b; --wood-d:#4a2a10; --wood-dd:#3a1f0b;
+    --gold-1:#ffe88a; --gold-2:#ffc83a; --gold-d:#7a4a14;
+    --cream:#fff8e4; --ink:#3b2410; --muted:#7a5a3a;
+    --green:#1fb85a; --green-d:#0b6e32; --green-bg:#d3f6e2;
+    --red:#e03a4a; --red-d:#7d1220; --bad-bg:#ffdcdf;
+    --blue-1:#58c8ff; --blue-2:#1a77e0; --blue-d:#0b3d82;
+    --pad:clamp(14px,4.2vw,26px);
+    --font:"Baloo 2","Fredoka","Nunito","Avenir Next Rounded","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{min-height:100%;background:#8fdcff}
+  body{font-family:var(--font);color:var(--ink);line-height:1.45;min-height:100vh}
+  .hidden{display:none !important}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .app{position:relative;max-width:780px;margin:0 auto;padding:12px 12px 56px}
+  :focus-visible{outline:4px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px var(--blue-2)}
+  button{font-family:inherit}
+
+  /* ===== Latar pemandangan ===== */
+  .scene{position:fixed;inset:0;z-index:-1;overflow:hidden;background:linear-gradient(#4fc0ff 0%,#9fe3ff 52%,#e4f8ff 80%)}
+  .scene svg{position:absolute;inset:0;width:100%;height:100%}
+  .cloud{animation:drift 80s ease-in-out infinite alternate}
+  .cloud.c2{animation-duration:110s;animation-direction:alternate-reverse}
+  .cloud.c3{animation-duration:95s}
+  @keyframes drift{from{transform:translateX(-70px)}to{transform:translateX(110px)}}
+
+  /* ===== HUD ===== */
+  .hud{
+    position:sticky;top:8px;z-index:20;display:flex;gap:8px;align-items:center;margin-bottom:14px;
+    background:linear-gradient(#8a5a2b,#5a3410);border:4px solid var(--wood-dd);border-radius:18px;
+    padding:6px 8px 6px 14px;box-shadow:inset 0 3px 0 rgba(255,255,255,.22),0 5px 0 rgba(58,31,11,.6);
+  }
+  .hud-level{color:#ffe9a8;font-weight:900;font-size:clamp(.85rem,3.4vw,1.05rem);text-shadow:0 2px 0 var(--wood-dd);white-space:nowrap}
+  .hud-hearts{flex:1;text-align:center;font-size:clamp(1rem,4.4vw,1.25rem);white-space:nowrap}
+  .hud-score{
+    background:linear-gradient(#fffdf2,#ffe9b0);color:var(--ink);border:3px solid #b9772e;border-radius:999px;
+    padding:2px 12px;font-weight:900;font-size:clamp(.85rem,3.4vw,1.05rem);font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .hud-score.bump{animation:bump .5s}
+  @keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.3);background:#9dff9d}100%{transform:scale(1)}}
+  .float-score{
+    position:fixed;left:50%;top:34%;transform:translateX(-50%);font-size:3rem;font-weight:900;color:#ffd23f;
+    -webkit-text-stroke:3px var(--wood-dd);paint-order:stroke fill;text-shadow:0 5px 0 var(--wood-dd);
+    pointer-events:none;z-index:70;animation:floatUp 1.2s ease-out forwards;
+  }
+  @keyframes floatUp{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1.2)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
+
+  /* ===== Layar ===== */
+  .screen{display:none}
+  .screen.active{display:block}
+  .center{text-align:center}
+
+  /* ===== Panel papan kayu ===== */
+  .card{
+    position:relative;background:var(--cream);border:5px solid var(--wood-dd);border-radius:28px;
+    padding:calc(var(--pad) + 6px) calc(var(--pad) + 4px);
+    box-shadow:inset 0 0 0 4px #efc277,inset 0 0 0 7px var(--wood),0 10px 0 rgba(58,31,11,.6),0 22px 30px rgba(0,0,0,.25);
+  }
+
+  /* ===== Pita judul ===== */
+  .ribbon{
+    --c1:#ff6b6b;--c2:#d92f45;--cb:#7d1220;--t1:#c92a3e;--t2:#9d1a2c;
+    position:relative;display:inline-block;max-width:calc(100% - 56px);margin:0 28px;padding:8px 30px 10px;z-index:0;
+    background:linear-gradient(var(--c1),var(--c2));color:#fff;font-weight:900;font-size:1.2rem;line-height:1.2;text-align:center;
+    border:3px solid var(--cb);border-radius:6px;text-shadow:0 2px 0 rgba(0,0,0,.35);
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.4),0 5px 0 var(--cb);
+  }
+  .ribbon::before,.ribbon::after{
+    content:"";position:absolute;top:12px;bottom:-11px;width:32px;z-index:-1;
+    background:linear-gradient(var(--t1),var(--t2));border:3px solid var(--cb);
+  }
+  .ribbon::before{left:-28px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,28% 50%)}
+  .ribbon::after{right:-28px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%)}
+  .ribbon.blue{--c1:#58c8ff;--c2:#1a77e0;--cb:#0b3d82;--t1:#1a6cc9;--t2:#124f96}
+  .ribbon.green{--c1:#58e08a;--c2:#17a84e;--cb:#0b6e32;--t1:#13913f;--t2:#0d6f30}
+  .ribbon.gray{--c1:#b7bfd6;--c2:#7c86a6;--cb:#464e69;--t1:#6a7392;--t2:#555d7b}
+  .ribbon.small{font-size:.92rem;padding:6px 22px 8px;margin:0 24px;max-width:calc(100% - 48px)}
+  .ribbon.small::before,.ribbon.small::after{width:26px;top:9px}
+  .ribbon.small::before{left:-22px}.ribbon.small::after{right:-22px}
+
+  /* ===== Layar awal ===== */
+  .stage{display:grid;gap:6px;align-items:end;justify-items:center;
+    grid-template-columns:1fr 1fr;grid-template-areas:"main main" "l r"}
+  .stage-main{grid-area:main;width:100%;text-align:center;padding-top:30px}
+  .stage .left{grid-area:l}.stage .right{grid-area:r}
+  @media(min-width:760px){
+    .stage{grid-template-columns:170px 1fr 170px;grid-template-areas:"l main r"}
+    .stage-main{padding-top:56px}
+  }
+  .board{
+    position:relative;display:inline-block;margin:0 auto;padding:10px 30px 14px;
+    background:repeating-linear-gradient(180deg,#b57432 0 24px,#8f5624 24px 27px);
+    border:5px solid var(--wood-dd);border-radius:18px;
+    box-shadow:inset 0 4px 0 rgba(255,255,255,.28),0 9px 0 var(--wood-dd),0 18px 24px rgba(0,0,0,.25);
+  }
+  .board::before,.board::after{
+    content:"";position:absolute;top:-34px;width:9px;height:34px;
+    background:repeating-linear-gradient(180deg,#d9b574 0 5px,#8c6a35 5px 9px);border-radius:3px;
+  }
+  .board::before{left:22%}.board::after{right:22%}
+  .board-title{
+    font-size:clamp(2.3rem,11vw,3.8rem);font-weight:900;line-height:1.05;color:#ffd23f;letter-spacing:.01em;
+    -webkit-text-stroke:3px var(--wood-dd);paint-order:stroke fill;text-shadow:0 5px 0 var(--wood-dd),0 8px 0 rgba(0,0,0,.25);
+  }
+  .stage-main .ribbon{margin-top:22px}
+  .plate{
+    position:relative;display:flex;align-items:center;gap:10px;max-width:340px;margin:34px auto 0;padding:9px 16px;
+    background:linear-gradient(var(--gold-1),var(--gold-2));border:4px solid var(--gold-d);border-radius:15px;
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.6),inset 0 -4px 0 rgba(160,90,0,.3),0 6px 0 #5a3410;
+    transition:box-shadow .15s;
+  }
+  .plate::before,.plate::after{
+    content:"";position:absolute;top:-24px;width:7px;height:24px;
+    background:repeating-linear-gradient(180deg,#d9b574 0 4px,#8c6a35 4px 8px);border-radius:3px;
+  }
+  .plate::before{left:18%}.plate::after{right:18%}
+  .plate:focus-within{box-shadow:inset 0 3px 0 rgba(255,255,255,.6),0 6px 0 #5a3410,0 0 0 5px #fff}
+  .plate-ico{font-size:1.5rem;line-height:1}
+  .plate input{
+    flex:1;min-width:0;background:transparent;border:none;outline:none;font:inherit;font-size:1.2rem;font-weight:900;color:var(--wood-dd);
+  }
+  .plate input::placeholder{color:rgba(74,42,16,.55);font-weight:800}
+  .plate input:focus-visible{outline:none;box-shadow:none}
+  .plate.shake{animation:shake .45s}
+  .error{display:inline-block;margin-top:14px;background:#fff;color:var(--red-d);border:3px solid var(--red);border-radius:12px;padding:3px 14px;font-weight:900}
+
+  .btn-play{
+    display:block;position:relative;margin:30px auto 0;min-width:230px;max-width:100%;padding:12px 44px 16px;border:none;cursor:pointer;
+    font-size:clamp(1.7rem,8vw,2.3rem);font-weight:900;letter-spacing:.05em;color:#fff4c8;
+    -webkit-text-stroke:1.5px #7a1f08;paint-order:stroke fill;text-shadow:0 4px 0 #7a1f08;
+    background:linear-gradient(#ffa63f,#f2551d 55%,#d93a14);border-radius:20px;
+    box-shadow:0 0 0 4px #ffd35a,0 0 0 8px #7a2a0b,0 12px 0 8px #4a1a06,0 22px 26px rgba(0,0,0,.3);
+    transition:transform .12s,box-shadow .12s;animation:breathe 2.4s ease-in-out infinite;
+  }
+  .btn-play::before{content:"";position:absolute;left:10px;right:10px;top:7px;height:40%;border-radius:14px;pointer-events:none;
+    background:linear-gradient(rgba(255,255,255,.6),rgba(255,255,255,.06))}
+  .btn-play:hover{transform:translateY(-3px);animation-play-state:paused}
+  .btn-play:active{transform:translateY(7px);box-shadow:0 0 0 4px #ffd35a,0 0 0 8px #7a2a0b,0 4px 0 8px #4a1a06}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+  .icon-row{display:flex;justify-content:center;gap:16px;margin-top:34px}
+  .icon-btn{
+    width:58px;height:58px;border-radius:50%;border:5px solid #1f9d55;cursor:pointer;display:grid;place-items:center;font-size:1.5rem;line-height:1;
+    background:linear-gradient(#ffe066,#ff9f1c);box-shadow:inset 0 3px 0 rgba(255,255,255,.65),0 5px 0 #0f6b36;transition:transform .12s,box-shadow .12s;
+  }
+  .icon-btn:hover{transform:translateY(-2px)}
+  .icon-btn:active{transform:translateY(4px);box-shadow:inset 0 3px 0 rgba(255,255,255,.65),0 1px 0 #0f6b36}
+  .icon-btn.mini{width:38px;height:38px;border-width:3px;font-size:1rem;box-shadow:inset 0 2px 0 rgba(255,255,255,.65),0 3px 0 #0f6b36}
+  .lead{
+    max-width:430px;margin:22px auto 0;padding:10px 16px;background:rgba(255,248,228,.94);border:3px solid var(--wood-dd);border-radius:16px;
+    font-weight:700;font-size:.93rem;color:var(--ink);box-shadow:0 4px 0 rgba(58,31,11,.45);
+  }
+  .best{margin:14px auto 0;display:inline-block;font-weight:900;color:var(--wood-dd);background:#ffe9a8;border:3px solid #b9772e;border-radius:999px;padding:2px 16px}
+  .best:empty{display:none}
+
+  /* ===== Maskot ===== */
+  .mascot{display:block;line-height:0}
+  .mascot svg{width:100%;height:auto;overflow:visible;filter:drop-shadow(0 6px 0 rgba(58,31,11,.28))}
+  .mascot.big{width:clamp(104px,30vw,170px)}
+  .mascot.md{width:96px;margin:0 auto}
+  .mascot.sm{width:clamp(70px,20vw,92px);flex:none}
+  .mascot.xs{width:70px;flex:none}
+  .mascot.big .wave{animation:wave 1.5s ease-in-out infinite alternate}
+  @keyframes wave{from{transform:rotate(-7deg)}to{transform:rotate(13deg)}}
+
+  /* ===== Tombol umum ===== */
+  .btn{
+    position:relative;cursor:pointer;font-weight:900;border-radius:16px;padding:10px 20px 12px;font-size:1.05rem;
+    border:4px solid var(--wood-dd);transition:transform .12s,box-shadow .12s,filter .15s;
+  }
+  .btn.big{padding:13px 24px 15px;font-size:1.25rem;width:100%;margin-top:18px}
+  .btn.primary{
+    background:linear-gradient(#ffa63f,#f2551d 58%,#dc3d17);color:#fff4c8;border-color:#7a2a0b;text-shadow:0 2px 0 #7a1f08;
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.5),0 6px 0 #4a1a06;
+  }
+  .btn.ghost{
+    background:linear-gradient(var(--blue-1),var(--blue-2));color:#fff;border-color:var(--blue-d);text-shadow:0 2px 0 var(--blue-d);
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.45),0 6px 0 #082a5c;
+  }
+  .btn:hover{transform:translateY(-3px);filter:brightness(1.07)}
+  .btn:active{transform:translateY(5px);box-shadow:inset 0 3px 0 rgba(255,255,255,.4),0 1px 0 rgba(0,0,0,.5)}
+  .btn-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+  .btn-row .btn{flex:1 1 170px}
+
+  /* ===== Layar level ===== */
+  .level-map{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:22px 0 16px}
+  .node{
+    position:relative;aspect-ratio:1/1.1;border-radius:12px;border:3px solid var(--green-d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    background:repeating-conic-gradient(from 0deg at 50% 36%,rgba(255,255,255,.22) 0 9deg,transparent 9deg 18deg),linear-gradient(#4be083,#17a84e);
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.5),0 4px 0 var(--green-d);
+  }
+  .node .num{font-size:clamp(1.5rem,7.5vw,2.2rem);font-weight:900;color:#fff;line-height:1;-webkit-text-stroke:2.5px var(--green-d);paint-order:stroke fill;text-shadow:0 3px 0 var(--green-d)}
+  .node .stars{display:flex;gap:0;font-size:clamp(.7rem,3.2vw,1rem);line-height:1}
+  .node .stars i{font-style:normal;color:var(--green-d);opacity:.5}
+  .node .stars i.on{color:#ffd23f;opacity:1;text-shadow:0 1px 0 #7a4a00,0 0 1px #7a4a00}
+  .node.current{animation:tileBounce 1.3s ease-in-out infinite;box-shadow:inset 0 3px 0 rgba(255,255,255,.5),0 4px 0 var(--green-d),0 0 0 4px #ffd23f,0 0 16px 4px rgba(255,210,63,.8);z-index:1}
+  @keyframes tileBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  .node.locked{background:linear-gradient(#d3d9ea,#98a2bd);border-color:#566083;box-shadow:inset 0 3px 0 rgba(255,255,255,.55),0 4px 0 #566083}
+  .node.locked .num{font-size:clamp(1.2rem,6vw,1.8rem);-webkit-text-stroke:0;text-shadow:none;filter:grayscale(.3)}
+  .banner{background:#fff3c4;border:3px dashed var(--wood);border-radius:14px;padding:10px 14px;margin-bottom:16px;font-weight:800;text-align:center}
+  .story-row{display:flex;align-items:flex-end;gap:14px;margin:6px 0 14px}
+  .bubble{position:relative;flex:1;min-width:0;background:#fff;border:4px solid var(--wood-dd);border-radius:20px;padding:12px 16px;box-shadow:0 5px 0 rgba(58,31,11,.35)}
+  .bubble::before{content:"";position:absolute;left:-22px;bottom:26px;border:10px solid transparent;border-right:14px solid var(--wood-dd)}
+  .bubble::after{content:"";position:absolute;left:-14px;bottom:29px;border:7px solid transparent;border-right:11px solid #fff}
+  .level-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .lv-icon{font-size:1.9rem;width:50px;height:50px;border-radius:14px;background:linear-gradient(var(--gold-1),var(--gold-2));border:3px solid var(--gold-d);display:grid;place-items:center;flex:none;box-shadow:0 3px 0 #5a3410}
+  h2{font-size:clamp(1.3rem,5.2vw,1.75rem);font-weight:900;line-height:1.15}
+  h3{font-size:1.02rem;margin-bottom:6px;font-weight:900}
+  .story{font-weight:700}
+  .info-box{background:#eaf3ff;border:3px solid var(--blue-d);border-radius:16px;padding:12px 16px;margin-bottom:12px;box-shadow:0 4px 0 rgba(11,61,130,.35)}
+  .info-box.target{background:#fff3c4;border-color:var(--gold-d);box-shadow:0 4px 0 rgba(122,74,20,.35)}
+  .info-box ul{margin-left:20px;font-size:.96rem;font-weight:700}
+  .info-box li{margin:3px 0}
+  .info-box li::marker{color:var(--blue-2)}
+
+  /* ===== Layar soal ===== */
+  .game-top{text-align:center;margin-bottom:12px}
+  .timer-row{display:flex;align-items:center;gap:8px;margin:0 0 16px}
+  .timer-text,.score-pill{
+    flex:none;text-align:center;background:linear-gradient(#fffdf2,#ffe9b0);border:3px solid #b9772e;border-radius:999px;
+    font-weight:900;padding:1px 10px;font-variant-numeric:tabular-nums;font-size:.98rem;white-space:nowrap;
+  }
+  .timer-text{min-width:74px}
+  .timer-text.danger{background:linear-gradient(#ff9a9a,#e03a4a);color:#fff;border-color:var(--red-d);animation:pulse .6s infinite}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+  .timer-bar{flex:1;height:22px;background:var(--wood-dd);border:3px solid var(--wood-dd);border-radius:999px;overflow:hidden;padding:2px;box-shadow:inset 0 3px 0 rgba(0,0,0,.4)}
+  #timerFill{position:relative;height:100%;width:100%;border-radius:999px;background:linear-gradient(#a8ff82,#2cbf4a);transition:width .1s linear}
+  #timerFill::after{content:"";position:absolute;left:6px;right:6px;top:2px;height:35%;border-radius:999px;background:rgba(255,255,255,.55)}
+  #timerFill.danger{background:linear-gradient(#ffa3a3,#e03a4a)}
+  .q-row{display:flex;align-items:flex-end;gap:12px;margin-bottom:20px}
+  .q-row .mascot{display:none}
+  @media(min-width:520px){.q-row .mascot{display:block}}
+  .q-text{font-size:clamp(1.02rem,3.9vw,1.2rem);font-weight:800;line-height:1.5}
+  .q-row .bubble{padding:14px 18px}
+  @media(max-width:519px){.q-row .bubble::before,.q-row .bubble::after{display:none}}
+  .options{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:600px){.options{grid-template-columns:1fr 1fr}}
+  .opt{
+    display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:9px 14px 11px 10px;cursor:pointer;
+    background:linear-gradient(var(--gold-1),var(--gold-2));border:4px solid var(--gold-d);border-radius:16px;color:var(--wood-dd);
+    font-weight:900;font-size:1.1rem;font-variant-numeric:tabular-nums;
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.6),inset 0 -4px 0 rgba(160,90,0,.28),0 6px 0 #5a3410;
+    transition:transform .12s,box-shadow .12s,filter .15s;
+  }
+  .opt .badge{
+    width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:900;color:#ffe27a;
+    background:linear-gradient(#8a5a2b,#4a2a10);border:3px solid #fff3c4;text-shadow:0 2px 0 #000;
+  }
+  .opt:hover:not(:disabled){transform:translateY(-3px);filter:brightness(1.07)}
+  .opt:active:not(:disabled){transform:translateY(5px);box-shadow:inset 0 3px 0 rgba(255,255,255,.6),0 1px 0 #5a3410}
+  .opt:disabled{cursor:default}
+  .opt.correct{
+    background:linear-gradient(#8bff9f,#1fb85a);border-color:var(--green-d);color:#04361a;
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.6),0 6px 0 var(--green-d),0 0 0 5px rgba(60,255,130,.45);animation:pop .4s;
+  }
+  .opt.correct .badge{background:var(--green-d);color:#fff}
+  .opt.wrong{
+    background:linear-gradient(#ffa3aa,#e03a4a);border-color:var(--red-d);color:#fff;text-shadow:0 2px 0 var(--red-d);
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.5),0 6px 0 var(--red-d);animation:shake .45s;
+  }
+  .opt.wrong .badge{background:var(--red-d);color:#fff}
+  .feedback{margin-top:18px;padding:11px 16px;border-radius:14px;font-weight:900;text-align:center;border:4px solid var(--green-d);animation:pop .35s;font-size:1.1rem}
+  .feedback.ok{background:linear-gradient(#b8ffcc,#7ee6a0);color:#04361a;box-shadow:0 4px 0 var(--green-d)}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  @keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.05)}100%{transform:scale(1)}}
+
+  /* ===== Modal ===== */
+  .modal{position:fixed;inset:0;background:rgba(20,12,4,.68);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
+  .modal-box{
+    position:relative;background:var(--cream);border:5px solid var(--wood-dd);border-radius:26px;max-width:540px;width:100%;max-height:92vh;overflow:auto;
+    padding:20px 20px 22px;box-shadow:inset 0 0 0 4px #efc277,inset 0 0 0 7px var(--wood),0 10px 0 rgba(0,0,0,.4);animation:pop .35s;
+  }
+  #mTitle{display:block;text-align:center;font-size:1.5rem;font-weight:900;color:#c0182b;text-shadow:0 2px 0 #fff;margin:2px 0 10px}
+  .m-answer{background:linear-gradient(#b8ffcc,#7ee6a0);border:4px solid var(--green-d);color:#04361a;border-radius:14px;padding:8px 14px;font-weight:900;margin-bottom:12px;text-align:center;box-shadow:0 4px 0 var(--green-d)}
+  .m-explain{background:#fff;border:3px dashed var(--wood);border-radius:14px;padding:12px 16px;font-size:.98rem;font-weight:700}
+  .m-explain p{margin:5px 0}
+  .m-explain .formula{color:var(--blue-2);font-weight:900;border-left:5px solid var(--gold-2);padding-left:10px;margin-top:10px}
+  .howto{margin:14px 0 0 22px;font-weight:700}
+  .howto li{margin:7px 0}
+  .howto li::marker{color:#e0561d}
+
+  /* ===== Hasil ===== */
+  .big-stars{display:flex;justify-content:center;align-items:flex-end;gap:4px;margin:20px 0 4px;min-height:80px}
+  .big-stars svg{width:clamp(74px,24vw,116px);height:auto;filter:drop-shadow(0 7px 0 rgba(58,31,11,.35))}
+  .big-stars svg:nth-child(2){transform:translateY(-16px);width:clamp(86px,28vw,134px)}
+  .big-stars svg.on{animation:starIn .7s cubic-bezier(.3,1.6,.5,1) both}
+  .big-stars svg.on:nth-child(2){animation-delay:.25s}
+  .big-stars svg.on:nth-child(3){animation-delay:.5s}
+  @keyframes starIn{0%{opacity:0;transform:scale(0) rotate(-60deg)}100%{opacity:1}}
+  #resMascot{margin:6px auto 0}
+  #resTitle{margin:6px 0 6px}
+  .rank{display:inline-block;font-size:1.05rem;font-weight:900;background:linear-gradient(var(--gold-1),var(--gold-2));border:3px solid var(--gold-d);border-radius:14px;padding:3px 16px 5px;margin:4px 0 18px;box-shadow:0 4px 0 #5a3410}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+  .stat{display:flex;flex-direction:column-reverse;background:#fff;border:3px solid var(--gold-d);border-radius:14px;padding:6px 4px 8px;box-shadow:0 5px 0 #5a3410}
+  .stat b{font-size:clamp(1.25rem,5.6vw,1.8rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.15}
+  .stat span{font-size:.8rem;color:var(--muted);font-weight:900}
+  .res-levels{text-align:left;margin-bottom:14px;background:#fff;border:3px solid var(--wood);border-radius:14px;padding:4px 14px}
+  .res-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:3px dotted #e1cfa6;font-weight:800;font-size:.95rem}
+  .res-row:last-child{border-bottom:none}
+  .res-row .st{text-align:right;font-variant-numeric:tabular-nums}
+  .confetti{position:fixed;top:-20px;font-size:1.5rem;pointer-events:none;z-index:60;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.8}}
+  @media(max-width:420px){
+    .res-row{flex-direction:column;align-items:flex-start;gap:2px}
+    .res-row .st{text-align:left}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+
+<div class="scene" aria-hidden="true"><svg id="sceneSvg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"></svg></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gStarOn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff59a"/><stop offset=".55" stop-color="#ffc933"/><stop offset="1" stop-color="#ff9a12"/></linearGradient>
+    <linearGradient id="gStarOff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e8f2"/><stop offset="1" stop-color="#9aa3bd"/></linearGradient>
+  </defs>
+</svg>
+
+<div class="app">
+
+  <div id="hud" class="hud hidden">
+    <div class="hud-level" id="hudLevel">Level 1</div>
+    <div class="hud-hearts" id="hudHearts" aria-label="Nyawa"></div>
+    <div class="hud-score" id="hudScore">💰 0</div>
+    <button class="icon-btn mini" id="btnSound2" type="button" aria-label="Suara">🔊</button>
+  </div>
+
+  <main>
+    <!-- SCREEN 1: WELCOME -->
+    <section id="screen-welcome" class="screen active">
+      <div class="stage">
+        <div class="mascot big left" data-who="boy"></div>
+        <div class="stage-main">
+          <div class="board"><div class="board-title">Raja Pasar</div></div>
+          <div><div class="ribbon blue small"><span>Simulator Toko Aritmatika</span></div></div>
+          <label for="nameInput" class="sr-only">Nama Manajer Toko</label>
+          <div class="plate" id="namePlate">
+            <span class="plate-ico" aria-hidden="true">👤</span>
+            <input type="text" id="nameInput" maxlength="20" placeholder="Nama Manajer Toko" autocomplete="off">
+          </div>
+          <p id="nameError" class="error hidden">Isi namamu dulu ya, Manajer!</p>
+          <button id="btnStart" class="btn-play" type="button">MULAI</button>
+          <div class="icon-row">
+            <button id="btnSound" class="icon-btn" type="button" aria-label="Suara">🔊</button>
+            <button id="btnInfo" class="icon-btn" type="button" aria-label="Cara bermain">ℹ️</button>
+          </div>
+          <p class="lead">Jadilah manajer toko yang cerdas! Selesaikan masalah untung-rugi, diskon, timbangan, bunga bank, hingga pajak.</p>
+          <p id="bestScore" class="best"></p>
+        </div>
+        <div class="mascot big right" data-who="girl"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: LEVEL INTRO -->
+    <section id="screen-level" class="screen">
+      <div class="card">
+        <div class="center"><div class="ribbon"><span id="lvNum"></span></div></div>
+        <div id="levelMap" class="level-map"></div>
+        <div id="levelBanner" class="banner hidden"></div>
+        <div class="story-row">
+          <div id="lvMascot" class="mascot sm" data-who="boy"></div>
+          <div class="bubble">
+            <div class="level-head">
+              <div id="lvIcon" class="lv-icon"></div>
+              <h2 id="lvTitle"></h2>
+            </div>
+            <p id="lvStory" class="story"></p>
+          </div>
+        </div>
+        <div class="info-box target">
+          <h3>🎯 Target Level</h3>
+          <p id="lvTarget"></p>
+        </div>
+        <div class="info-box">
+          <h3>📘 Topik: <span id="lvTopic"></span></h3>
+          <ul id="lvRumus"></ul>
+        </div>
+        <button id="btnLevelStart" class="btn primary big">Mulai Level ▶</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: GAMEPLAY -->
+    <section id="screen-game" class="screen">
+      <div class="card">
+        <div class="game-top"><div class="ribbon green small"><span id="qProgress"></span></div></div>
+        <div class="timer-row">
+          <span id="timerText" class="timer-text">⏱ 45</span>
+          <div class="timer-bar"><div id="timerFill"></div></div>
+          <span id="gameScore" class="score-pill">💰 0</span>
+        </div>
+        <div class="q-row">
+          <div id="qMascot" class="mascot xs" data-who="boy"></div>
+          <div class="bubble"><p id="qText" class="q-text"></p></div>
+        </div>
+        <div id="options" class="options"></div>
+        <div id="feedback" class="feedback ok hidden"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: RESULT -->
+    <section id="screen-result" class="screen">
+      <div class="card center">
+        <div><div id="resRibbon" class="ribbon"><span>Hasil Akhir</span></div></div>
+        <div id="resIcon" class="big-stars"></div>
+        <div id="resMascot" class="mascot md"></div>
+        <h2 id="resTitle"></h2>
+        <p id="resRank" class="rank"></p>
+        <div class="stats">
+          <div class="stat"><b id="resScore">0</b><span>Uang Toko</span></div>
+          <div class="stat"><b id="resCorrect">0/20</b><span>Soal Benar</span></div>
+          <div class="stat"><b id="resStars">0/15</b><span>Bintang</span></div>
+        </div>
+        <div id="resLevels" class="res-levels"></div>
+        <p id="resBest" class="best"></p>
+        <div class="btn-row">
+          <button id="btnAgain" class="btn primary">Main Lagi 🔄</button>
+          <button id="btnMenu" class="btn ghost">Menu Utama 🏠</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- MODAL PEMBAHASAN -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal-box">
+    <div id="mIcon" class="mascot md"></div>
+    <h3 id="mTitle"></h3>
+    <p id="mAnswer" class="m-answer"></p>
+    <div id="mExplain" class="m-explain"></div>
+    <button id="mNext" class="btn primary big">Lanjut</button>
+  </div>
+</div>
+
+<!-- MODAL CARA BERMAIN -->
+<div id="infoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="modal-box">
+    <div class="center"><div class="ribbon small"><span id="infoTitle">Cara Bermain</span></div></div>
+    <ul class="howto">
+      <li>5 level, 4 soal per level = 20 soal cerita Aritmatika Sosial.</li>
+      <li>Tiap level kamu punya 2 nyawa ❤️ yang di-reset di awal level. Salah atau waktu habis mengurangi 1 nyawa. Nyawa habis = Game Over.</li>
+      <li>Waktu 45 detik per soal. Waktu habis dianggap salah.</li>
+      <li>Setiap jawaban benar = +5 poin (skor maksimal 100). Jika salah, ada pembahasannya.</li>
+      <li>Bintang per level: 4 benar ⭐⭐⭐, 3 benar ⭐⭐, 1–2 benar ⭐.</li>
+    </ul>
+    <button id="infoClose" class="btn primary big">Mengerti</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ==BEGIN-GEN==
+/* ================== UTILITAS ================== */
+const TIME = 45;
+const MAX_LIVES = 2;  // nyawa per level (di-reset tiap level)
+const QPL = 4;        // soal per level
+const POIN = 5;       // poin per jawaban benar
+const rnd = n => Math.floor(Math.random() * n);
+const pick = arr => arr[rnd(arr.length)];
+/* Tokoh cerita selalu nama pemain sendiri (tidak ada nama acak) */
+function nama(){
+  return (typeof S !== 'undefined' && S && S.name) ? S.name : 'Budi';
+}
+const r2 = x => Math.round(x * 100) / 100;
+function shuffle(arr){
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--){
+    const j = rnd(i + 1);
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function group(n){
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+function fmtNum(n){
+  return Number.isInteger(n) ? group(n) : String(n).replace('.', ',');
+}
+const rp  = n => 'Rp ' + group(n);
+const kg  = n => fmtNum(n) + ' kg';
+const pct = n => fmtNum(n) + '%';
+const thn = n => fmtNum(n) + ' tahun';
+
+/* Membuat soal: 1 jawaban benar + 3 pengecoh unik, diacak */
+function buildQ(o){
+  const ans = r2(o.answer);
+  const set = [ans];
+  const cands = o.wrongs.map(r2);
+  for (let i = 0; i < cands.length && set.length < 4; i++){
+    const c = cands[i];
+    if (c > 0 && set.indexOf(c) === -1) set.push(c);
+  }
+  const step = o.step || Math.pow(10, Math.max(0, Math.floor(Math.log10(ans)) - 1));
+  let k = 1, guard = 0;
+  while (set.length < 4 && guard < 50){
+    const c = r2(ans + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * step);
+    if (c > 0 && set.indexOf(c) === -1) set.push(c);
+    k++; guard++;
+  }
+  const opts = shuffle(set.map(v => ({ v: v, ok: v === ans })));
+  return {
+    text: o.text,
+    options: opts.map(x => o.fmt(x.v)),
+    correct: opts.findIndex(x => x.ok),
+    answerText: o.fmt(ans),
+    explain: o.explain
+  };
+}
+
+/* ================== LEVEL 1: UNTUNG, RUGI, HARGA BELI/JUAL ================== */
+function g1a(){
+  const nm = nama();
+  const item = pick(['sepasang sepatu', 'sebuah tas ransel', 'sebuah jaket', 'sehelai kemeja batik', 'sebuah dispenser']);
+  const buy = pick([40000, 50000, 60000, 75000, 80000, 120000]);
+  const profit = pick([5000, 8000, 10000, 12000, 15000, 20000, 25000]);
+  const sell = buy + profit;
+  return buildQ({
+    text: nm + ' mengelola toko serba ada di dekat sekolah. Pagi ini ia membeli ' + item + ' dari pemasok seharga ' + rp(buy) + '. Barang itu laku terjual di tokonya seharga ' + rp(sell) + '. Berapa untung yang diperoleh ' + nm + ' dari penjualan tersebut?',
+    answer: profit,
+    wrongs: [sell, buy, profit * 2, sell + buy],
+    fmt: rp,
+    explain: [
+      'Harga jual lebih besar dari harga beli, jadi toko UNTUNG.',
+      '@Untung = Harga Jual − Harga Beli',
+      'Untung = ' + rp(sell) + ' − ' + rp(buy) + ' = ' + rp(profit)
+    ]
+  });
+}
+function g1b(){
+  const nm = nama();
+  const n = pick([10, 12, 20, 25]);
+  const buy = pick([15000, 20000, 24000, 30000]);
+  const l = pick([1000, 1500, 2000, 2500]);
+  const sell = buy - l;
+  const loss = n * l;
+  return buildQ({
+    text: 'Menjelang musim hujan, ' + nm + ' menumpuk ' + n + ' kaos di tokonya. Kaos-kaos itu dulu dibeli seharga ' + rp(buy) + ' per potong. Karena tak kunjung laku, ia terpaksa menjual semuanya dengan harga ' + rp(sell) + ' per potong agar stok cepat habis. Berapa total kerugian yang ditanggung ' + nm + '?',
+    answer: loss,
+    wrongs: [l, n * sell, loss / 2, n * buy],
+    fmt: rp,
+    explain: [
+      'Harga jual lebih kecil dari harga beli, jadi toko RUGI.',
+      '@Rugi per potong = Harga Beli − Harga Jual',
+      'Rugi per potong = ' + rp(buy) + ' − ' + rp(sell) + ' = ' + rp(l),
+      '@Total rugi = jumlah barang × rugi per potong',
+      'Total rugi = ' + n + ' × ' + rp(l) + ' = ' + rp(loss)
+    ]
+  });
+}
+function g1c(){
+  const nm = nama();
+  const sell = pick([60000, 75000, 90000, 120000, 150000]);
+  const p = pick([10000, 15000, 20000, 25000]);
+  if (Math.random() < 0.5){
+    const buy = sell - p;
+    return buildQ({
+      text: nm + ' sedang merapikan pembukuan tokonya. Ia ingat sebuah tas terjual seharga ' + rp(sell) + ' dan memberi untung ' + rp(p) + '. Catatan harga beli tas itu belum ditulis. Berapa harga beli tas tersebut?',
+      answer: buy,
+      wrongs: [sell + p, sell, p],
+      fmt: rp,
+      explain: [
+        'Karena UNTUNG, harga beli lebih kecil dari harga jual.',
+        '@Harga Beli = Harga Jual − Untung',
+        'Harga Beli = ' + rp(sell) + ' − ' + rp(p) + ' = ' + rp(buy)
+      ]
+    });
+  }
+  const buy2 = sell + p;
+  return buildQ({
+    text: nm + ' sedang merapikan pembukuan tokonya. Ia ingat sebuah tas terjual seharga ' + rp(sell) + ' dan tokonya mengalami kerugian ' + rp(p) + '. Catatan harga beli tas itu belum ditulis. Berapa harga beli tas tersebut?',
+    answer: buy2,
+    wrongs: [sell - p, sell, p],
+    fmt: rp,
+    explain: [
+      'Karena RUGI, harga beli lebih besar dari harga jual.',
+      '@Harga Beli = Harga Jual + Rugi',
+      'Harga Beli = ' + rp(sell) + ' + ' + rp(p) + ' = ' + rp(buy2)
+    ]
+  });
+}
+
+/* ================== LEVEL 2: PERSENTASE & DISKON ================== */
+function g2a(){
+  const nm = nama();
+  if (Math.random() < 0.5){
+    const s = pick([[80000, 100000], [50000, 60000], [40000, 50000], [200000, 230000], [25000, 30000], [120000, 150000], [60000, 69000]]);
+    const b = s[0], j = s[1], u = j - b;
+    const p = Math.round(u / b * 100);
+    const alt = Math.round(u / j * 100);
+    return buildQ({
+      text: nm + ' membeli barang dagangan seharga ' + rp(b) + ' lalu menjualnya kembali seharga ' + rp(j) + '. Untuk laporan bulanan toko, ia perlu mengetahui berapa persen untung yang diperolehnya. Berapa persentase untungnya?',
+      answer: p,
+      wrongs: [alt, p + 5, p + 10, p - 5, p + 15],
+      fmt: pct,
+      explain: [
+        '@Untung = Harga Jual − Harga Beli',
+        'Untung = ' + rp(j) + ' − ' + rp(b) + ' = ' + rp(u),
+        '@% Untung = (Untung ÷ Harga Beli) × 100%',
+        '% Untung = (' + group(u) + ' ÷ ' + group(b) + ') × 100% = ' + pct(p)
+      ]
+    });
+  }
+  const s2 = pick([[100000, 80000], [50000, 45000], [200000, 170000], [80000, 60000], [40000, 36000]]);
+  const b2 = s2[0], j2 = s2[1], r = b2 - j2;
+  const p2 = Math.round(r / b2 * 100);
+  const alt2 = Math.round(r / j2 * 100);
+  return buildQ({
+    text: 'Karena modelnya mulai ketinggalan zaman, ' + nm + ' menjual barang yang dibelinya seharga ' + rp(b2) + ' hanya dengan harga ' + rp(j2) + '. Berapa persentase kerugian yang dialami ' + nm + '?',
+    answer: p2,
+    wrongs: [alt2, p2 + 5, p2 + 10, p2 - 5, p2 + 15],
+    fmt: pct,
+    explain: [
+      '@Rugi = Harga Beli − Harga Jual',
+      'Rugi = ' + rp(b2) + ' − ' + rp(j2) + ' = ' + rp(r),
+      '@% Rugi = (Rugi ÷ Harga Beli) × 100%',
+      '% Rugi = (' + group(r) + ' ÷ ' + group(b2) + ') × 100% = ' + pct(p2)
+    ]
+  });
+}
+function g2b(){
+  const nm = nama();
+  const H = pick([100000, 150000, 200000, 250000, 400000]);
+  const d = pick([10, 20, 25, 30, 40]);
+  const pot = H * d / 100;
+  const net = H - pot;
+  return buildQ({
+    text: 'Toko pakaian milik ' + nm + ' sedang mengadakan acara "Banjir Diskon". Sebuah jaket yang berlabel ' + rp(H) + ' mendapat potongan harga ' + d + '%. Seorang pelanggan membawa jaket itu ke kasir. Berapa rupiah yang harus dibayar pelanggan tersebut?',
+    answer: net,
+    wrongs: [pot, H + pot, H - pot / 2],
+    fmt: rp,
+    explain: [
+      '@Potongan = % Diskon × Harga Awal',
+      'Potongan = ' + d + '% × ' + rp(H) + ' = ' + rp(pot),
+      '@Harga Bersih = Harga Awal − Potongan',
+      'Harga Bersih = ' + rp(H) + ' − ' + rp(pot) + ' = ' + rp(net)
+    ]
+  });
+}
+function g2c(){
+  const nm = nama();
+  const B = pick([40000, 50000, 80000, 120000, 200000]);
+  const p = pick([10, 20, 25, 30]);
+  const u = B * p / 100;
+  const J = B + u;
+  return buildQ({
+    text: nm + ' membeli sebuah mainan seharga ' + rp(B) + ' untuk dijual lagi di tokonya. Ia ingin memperoleh untung ' + p + '% dari harga beli. Berapa harga jual yang harus dipasang pada label mainan itu?',
+    answer: J,
+    wrongs: [u, B - u, B + 2 * u],
+    fmt: rp,
+    explain: [
+      '@Untung = % Untung × Harga Beli',
+      'Untung = ' + p + '% × ' + rp(B) + ' = ' + rp(u),
+      '@Harga Jual = Harga Beli + Untung',
+      'Harga Jual = ' + rp(B) + ' + ' + rp(u) + ' = ' + rp(J)
+    ]
+  });
+}
+
+/* ================== LEVEL 3: BRUTO, NETTO, TARA ================== */
+function g3a(){
+  const nm = nama();
+  const thing = pick(['beras', 'gula pasir', 'tepung terigu', 'kacang tanah']);
+  const bruto = pick([50, 40, 25, 20]);
+  const tara = pick([0.5, 1, 1.5, 2]);
+  const netto = r2(bruto - tara);
+  const v = pick(['netto', 'tara', 'bruto']);
+  if (v === 'netto'){
+    return buildQ({
+      text: 'Gudang milik ' + nm + ' menerima kiriman sekarung ' + thing + '. Hasil timbangan menunjukkan berat kotor (bruto) ' + kg(bruto) + ', sedangkan berat karungnya (tara) ' + kg(tara) + '. Berapa berat bersih (netto) ' + thing + ' di dalam karung tersebut?',
+      answer: netto,
+      wrongs: [bruto + tara, tara, bruto],
+      step: 1, fmt: kg,
+      explain: [
+        '@Netto = Bruto − Tara',
+        'Netto = ' + kg(bruto) + ' − ' + kg(tara) + ' = ' + kg(netto)
+      ]
+    });
+  }
+  if (v === 'tara'){
+    return buildQ({
+      text: 'Saat menimbang sekarung ' + thing + ', ' + nm + ' mencatat berat kotor (bruto) ' + kg(bruto) + '. Setelah isinya dikeluarkan, ' + thing + ' itu ternyata berberat bersih (netto) ' + kg(netto) + '. Berapa berat karung kosongnya (tara)?',
+      answer: tara,
+      wrongs: [bruto + netto, netto, bruto, tara + 1],
+      step: 0.5, fmt: kg,
+      explain: [
+        '@Tara = Bruto − Netto',
+        'Tara = ' + kg(bruto) + ' − ' + kg(netto) + ' = ' + kg(tara)
+      ]
+    });
+  }
+  return buildQ({
+    text: nm + ' memesan ' + thing + ' dengan isi bersih (netto) ' + kg(netto) + ' per karung. Di nota tertulis berat karungnya (tara) ' + kg(tara) + '. Ia ingin menyiapkan timbangan yang cukup besar untuk karung itu. Berapa berat kotor (bruto) sekarung ' + thing + ' tersebut?',
+    answer: bruto,
+    wrongs: [netto - tara, netto, tara, bruto + 1],
+    step: 1, fmt: kg,
+    explain: [
+      '@Bruto = Netto + Tara',
+      'Bruto = ' + kg(netto) + ' + ' + kg(tara) + ' = ' + kg(bruto)
+    ]
+  });
+}
+function g3b(){
+  const nm = nama();
+  const s = pick([[50, 2], [100, 5], [200, 1], [40, 5], [80, 5], [60, 5]]);
+  const bruto = s[0], p = s[1];
+  const tara = r2(bruto * p / 100);
+  const netto = r2(bruto - tara);
+  return buildQ({
+    text: 'Di toko kue milik ' + nm + ', sekarung tepung terigu berberat bruto ' + kg(bruto) + ' dengan tara ' + p + '%. ' + nm + ' ingin tahu berat tepung yang benar-benar bisa dipakai untuk membuat kue. Berapa berat netto tepung tersebut?',
+    answer: netto,
+    wrongs: [tara, bruto + tara, bruto - tara * 2],
+    step: 1, fmt: kg,
+    explain: [
+      '@Tara = % Tara × Bruto',
+      'Tara = ' + p + '% × ' + kg(bruto) + ' = ' + kg(tara),
+      '@Netto = Bruto − Tara',
+      'Netto = ' + kg(bruto) + ' − ' + kg(tara) + ' = ' + kg(netto)
+    ]
+  });
+}
+function g3c(){
+  const nm = nama();
+  const s = pick([[50, 2], [40, 1], [25, 1], [100, 4]]);
+  const bruto = s[0], tara = s[1];
+  const netto = bruto - tara;
+  const h = pick([12000, 14000, 15000, 16000]);
+  const total = netto * h;
+  return buildQ({
+    text: nm + ' membeli 1 karung gula pasir untuk dijual eceran di warungnya. Berat kotor (bruto) karung itu ' + kg(bruto) + ' dan tara-nya ' + kg(tara) + '. Penjual menghitung harga dari berat bersih (netto) dengan harga ' + rp(h) + ' per kg. Berapa uang yang harus dibayar ' + nm + '?',
+    answer: total,
+    wrongs: [bruto * h, tara * h, (bruto + tara) * h],
+    fmt: rp,
+    explain: [
+      '@Netto = Bruto − Tara',
+      'Netto = ' + kg(bruto) + ' − ' + kg(tara) + ' = ' + kg(netto),
+      '@Harga yang dibayar = Netto × Harga per kg',
+      'Bayar = ' + netto + ' × ' + rp(h) + ' = ' + rp(total)
+    ]
+  });
+}
+
+/* ================== LEVEL 4: BUNGA TUNGGAL ================== */
+function g4a(){
+  const nm = nama();
+  const M = pick([1000000, 2000000, 3000000, 5000000]);
+  const p = pick([4, 5, 6, 8]);
+  const t = pick([2, 3, 4]);
+  const bunga = M * p * t / 100;
+  const total = M + bunga;
+  const b1 = M * p / 100;
+  return buildQ({
+    text: 'Setelah tokonya ramai, ' + nm + ' menabung ' + rp(M) + ' di bank dengan bunga tunggal ' + p + '% per tahun untuk persiapan membuka cabang baru. Jika tabungan itu tidak diambil selama ' + t + ' tahun, berapa total tabungan ' + nm + ' pada akhir tahun ke-' + t + '?',
+    answer: total,
+    wrongs: [bunga, M + b1, M + bunga + b1],
+    fmt: rp,
+    explain: [
+      '@Bunga = Modal × Suku Bunga × Waktu (tahun)',
+      'Bunga = ' + rp(M) + ' × ' + p + '% × ' + t + ' = ' + rp(bunga),
+      '@Total Tabungan = Modal + Bunga',
+      'Total = ' + rp(M) + ' + ' + rp(bunga) + ' = ' + rp(total)
+    ]
+  });
+}
+function g4b(){
+  const nm = nama();
+  const sets = [[2400000, 6, 6], [1200000, 5, 8], [3000000, 8, 4], [1800000, 10, 4], [6000000, 12, 3]];
+  const s = pick(sets);
+  const M = s[0], p = s[1], n = s[2];
+  const bunga = M * p * n / 1200;
+  return buildQ({
+    text: 'Kas toko ' + nm + ' sedang menganggur, sehingga ia menyimpannya di bank sebesar ' + rp(M) + ' dengan bunga tunggal ' + p + '% per tahun. Setelah ' + n + ' bulan, ia ingin menarik bunganya untuk membayar listrik toko. Berapa bunga yang diperoleh ' + nm + '?',
+    answer: bunga,
+    wrongs: [M * p / 100, bunga * 2, bunga / 2, bunga + 10000],
+    fmt: rp,
+    explain: [
+      'Waktu dalam bulan harus diubah ke tahun: ' + n + '/12 tahun.',
+      '@Bunga = Modal × Suku Bunga × (n ÷ 12)',
+      'Bunga = ' + rp(M) + ' × ' + p + '% × ' + n + '/12',
+      'Bunga = ' + rp(bunga)
+    ]
+  });
+}
+function g4c(){
+  const nm = nama();
+  const s = pick([[6000000, 10, 2], [12000000, 6, 1], [3000000, 8, 1], [9000000, 8, 2], [6000000, 6, 1], [12000000, 12, 2]]);
+  const M = s[0], p = s[1], t = s[2];
+  const bunga = M * p * t / 100;
+  const total = M + bunga;
+  const bln = 12 * t;
+  const ang = total / bln;
+  return buildQ({
+    text: 'Untuk membeli etalase pendingin, ' + nm + ' meminjam ' + rp(M) + ' dari bank dengan bunga tunggal ' + p + '% per tahun. Pinjaman itu akan dilunasi dengan angsuran bulanan yang sama besar selama ' + bln + ' bulan. Berapa angsuran yang harus dibayar ' + nm + ' setiap bulan?',
+    answer: ang,
+    wrongs: [M / bln, total / t, total / 12, ang + 50000, ang - 50000],
+    step: 50000, fmt: rp,
+    explain: [
+      '@Bunga = Pinjaman × Suku Bunga × Waktu (tahun)',
+      'Bunga = ' + rp(M) + ' × ' + p + '% × ' + t + ' = ' + rp(bunga),
+      'Total yang harus dibayar = ' + rp(M) + ' + ' + rp(bunga) + ' = ' + rp(total),
+      '@Angsuran per bulan = Total ÷ jumlah bulan',
+      'Angsuran = ' + rp(total) + ' ÷ ' + bln + ' = ' + rp(ang)
+    ]
+  });
+}
+
+/* ================== LEVEL 5: PPN & PPh ================== */
+function g5a(){
+  const nm = nama();
+  const H = pick([100000, 200000, 300000, 500000, 1000000]);
+  const ppn = H * 11 / 100;
+  const total = H + ppn;
+  return buildQ({
+    text: 'Seorang pelanggan berbelanja di toko ' + nm + ' dengan harga barang ' + rp(H) + ' (belum termasuk pajak). Sebagai kasir yang taat aturan, ' + nm + ' menambahkan PPN 11% pada struk. Berapa total yang harus dibayar pelanggan di kasir?',
+    answer: total,
+    wrongs: [ppn, H - ppn, H + H / 10],
+    fmt: rp,
+    explain: [
+      '@PPN = 11% × Harga sebelum pajak',
+      'PPN = 11% × ' + rp(H) + ' = ' + rp(ppn),
+      '@Total Bayar = Harga + PPN',
+      'Total = ' + rp(H) + ' + ' + rp(ppn) + ' = ' + rp(total)
+    ]
+  });
+}
+function g5b(){
+  const nm = nama();
+  const H = pick([100000, 200000, 300000, 500000]);
+  const P = H * 111 / 100;
+  return buildQ({
+    text: 'Kasir ' + nm + ' menemukan sebuah struk yang tertulis total pembayaran ' + rp(P) + ' sudah termasuk PPN 11%. Ia perlu mencatat harga barang sebelum pajak di pembukuan. Berapa harga barang sebelum PPN?',
+    answer: H,
+    wrongs: [P * 89 / 100, P * 9 / 10, P * 11 / 100],
+    fmt: rp,
+    explain: [
+      'Harga sebelum PPN dianggap 100%, setelah PPN menjadi 111%.',
+      '@Harga sebelum PPN = Total ÷ 111% = Total × 100/111',
+      'Harga = ' + rp(P) + ' × 100/111 = ' + rp(H),
+      '(Bukan Total − 11% dari Total, karena 11% dihitung dari harga sebelum PPN.)'
+    ]
+  });
+}
+function g5c(){
+  const nm = nama();
+  if (Math.random() < 0.5){
+    const omzet = pick([20, 40, 60, 100]) * 1000000;
+    const pph = omzet / 200;
+    return buildQ({
+      text: 'Bulan ini toko ' + nm + ' mencatat omzet ' + rp(omzet) + '. Sebagai pelaku UMKM, ia wajib menyetor PPh Final sebesar 0,5% dari omzet. Berapa rupiah pajak yang harus disetor ' + nm + '?',
+      answer: pph,
+      wrongs: [omzet * 5 / 100, omzet / 2, omzet * 2 / 100],
+      fmt: rp,
+      explain: [
+        '@PPh Final = Tarif × Omzet',
+        'Tarif 0,5% = 0,5/100 = 1/200',
+        'PPh = ' + rp(omzet) + ' ÷ 200 = ' + rp(pph)
+      ]
+    });
+  }
+  const G = pick([5000000, 8000000, 10000000, 6000000]);
+  const p = pick([5, 2, 10]);
+  const pph2 = G * p / 100;
+  const bersih = G - pph2;
+  return buildQ({
+    text: nm + ' memiliki seorang karyawan yang bergaji ' + rp(G) + ' per bulan. Pada simulasi ini, PPh 21 dipotong ' + p + '% dari gaji sebelum gaji dibayarkan. Berapa gaji bersih yang diterima karyawan ' + nm + '?',
+    answer: bersih,
+    wrongs: [pph2, G + pph2, G - pph2 * 2],
+    fmt: rp,
+    explain: [
+      '@PPh = Tarif × Penghasilan',
+      'PPh = ' + p + '% × ' + rp(G) + ' = ' + rp(pph2),
+      '@Gaji bersih = Gaji − PPh',
+      'Gaji bersih = ' + rp(G) + ' − ' + rp(pph2) + ' = ' + rp(bersih)
+    ]
+  });
+}
+
+/* ================== SOAL KE-4 TIAP LEVEL ================== */
+function g1d(){
+  const nm = nama();
+  const n = pick([10, 12, 20, 25, 30]);
+  const buy = pick([8000, 10000, 12000, 15000, 20000]);
+  const u = pick([1000, 1500, 2000, 2500, 3000]);
+  const sell = buy + u;
+  const total = n * u;
+  return buildQ({
+    text: 'Menjelang tahun ajaran baru, ' + nm + ' membeli ' + n + ' buku tulis dari grosir seharga ' + rp(buy) + ' per buah. Semua buku itu dijual kembali di tokonya seharga ' + rp(sell) + ' per buah dan habis terjual. Berapa total untung yang diperoleh ' + nm + '?',
+    answer: total,
+    wrongs: [u, n * sell, n * buy, total * 2],
+    fmt: rp,
+    explain: [
+      '@Untung per buah = Harga Jual − Harga Beli',
+      'Untung per buah = ' + rp(sell) + ' − ' + rp(buy) + ' = ' + rp(u),
+      '@Total untung = jumlah barang × untung per buah',
+      'Total untung = ' + n + ' × ' + rp(u) + ' = ' + rp(total)
+    ]
+  });
+}
+function g2d(){
+  const nm = nama();
+  const H = pick([100000, 200000, 250000, 400000]);
+  const d = pick([10, 20, 25, 40]);
+  const P = H * (100 - d) / 100;
+  return buildQ({
+    text: 'Saat Banjir Diskon, ' + nm + ' membeli sepasang sepatu dengan diskon ' + d + '%. Di kasir ia hanya membayar ' + rp(P) + '. Berapa harga sepatu itu sebelum diskon?',
+    answer: H,
+    wrongs: [P + P * d / 100, P * (100 + d) / 100 + 10000, P + d * 1000, H + 50000],
+    fmt: rp,
+    explain: [
+      'Harga setelah diskon = (100% − ' + d + '%) = ' + (100 - d) + '% dari harga awal.',
+      '@Harga Awal = Harga Bayar ÷ (100% − Diskon)',
+      'Harga Awal = ' + rp(P) + ' ÷ ' + (100 - d) + '% = ' + rp(P) + ' × 100/' + (100 - d),
+      'Harga Awal = ' + rp(H)
+    ]
+  });
+}
+function g3d(){
+  const nm = nama();
+  const n = pick([4, 5, 8, 10]);
+  const b = pick([25, 50, 40, 20]);
+  const t = pick([1, 2, 0.5]);
+  const net = r2(n * (b - t));
+  return buildQ({
+    text: 'Menjelang bulan puasa, ' + nm + ' menerima ' + n + ' karung beras dari penggilingan. Setiap karung memiliki berat kotor (bruto) ' + kg(b) + ' dan tara ' + kg(t) + '. Berapa total berat bersih (netto) beras yang diterima ' + nm + '?',
+    answer: net,
+    wrongs: [n * b, n * t, n * (b + t), b - t],
+    step: 1, fmt: kg,
+    explain: [
+      '@Netto per karung = Bruto − Tara',
+      'Netto per karung = ' + kg(b) + ' − ' + kg(t) + ' = ' + kg(r2(b - t)),
+      '@Total netto = jumlah karung × netto per karung',
+      'Total netto = ' + n + ' × ' + kg(r2(b - t)) + ' = ' + kg(net)
+    ]
+  });
+}
+function g4d(){
+  const nm = nama();
+  const M = pick([1000000, 2000000, 5000000, 4000000]);
+  const p = pick([5, 6, 8, 10]);
+  const t = pick([2, 3, 4, 5]);
+  const B = M * p * t / 100;
+  return buildQ({
+    text: nm + ' menabung ' + rp(M) + ' di bank dengan bunga tunggal ' + p + '% per tahun. Ketika dicek, total bunga yang sudah diperoleh sebesar ' + rp(B) + '. Berapa tahun ' + nm + ' sudah menabung?',
+    answer: t,
+    wrongs: [t + 1, t * 2, t - 1, t + 2],
+    step: 1, fmt: thn,
+    explain: [
+      '@Bunga = Modal × Suku Bunga × Waktu, sehingga Waktu = Bunga ÷ (Modal × Suku Bunga)',
+      'Bunga 1 tahun = ' + rp(M) + ' × ' + p + '% = ' + rp(M * p / 100),
+      'Waktu = ' + rp(B) + ' ÷ ' + rp(M * p / 100) + ' = ' + t + ' tahun'
+    ]
+  });
+}
+function g5d(){
+  const nm = nama();
+  const a = pick([50000, 100000, 150000, 200000]);
+  const b = pick([25000, 75000, 125000, 175000]);
+  const c = pick([50000, 100000, 225000, 300000]);
+  const sum = a + b + c;
+  const ppn = sum * 11 / 100;
+  return buildQ({
+    text: nm + ' berbelanja kebutuhan toko dan membeli tiga barang masing-masing seharga ' + rp(a) + ', ' + rp(b) + ', dan ' + rp(c) + ' (belum termasuk pajak). Pada struk akan ditambahkan PPN 11% dari jumlah harga ketiga barang. Berapa besar PPN yang tercantum di struk?',
+    answer: ppn,
+    wrongs: [sum * 10 / 100, sum + ppn, sum * 12 / 100, ppn / 2],
+    fmt: rp,
+    explain: [
+      '@Total harga = ' + rp(a) + ' + ' + rp(b) + ' + ' + rp(c) + ' = ' + rp(sum),
+      '@PPN = 11% × Total harga',
+      'PPN = 11% × ' + rp(sum) + ' = ' + rp(ppn)
+    ]
+  });
+}
+
+/* ================== DATA LEVEL ================== */
+const LEVELS = [
+  {
+    icon: '🧾', title: 'Dasar Transaksi',
+    topic: 'Untung, Rugi, Harga Beli & Harga Jual',
+    story: 'Selamat datang di tokomu yang baru dibuka! Para pemasok mulai mengirim barang. Saatnya belajar mencatat transaksi dasar agar tokomu tidak bangkrut di hari pertama.',
+    target: 'Jawab 4 soal transaksi dengan benar tanpa kehabisan nyawa. Semua benar = ⭐⭐⭐!',
+    rumus: [
+      'Untung = Harga Jual − Harga Beli (jika jual > beli)',
+      'Rugi = Harga Beli − Harga Jual (jika beli > jual)',
+      'Harga Beli = Harga Jual − Untung (atau + Rugi)'
+    ],
+    gens: [g1a, g1b, g1c, g1d]
+  },
+  {
+    icon: '🏷️', title: 'Banjir Diskon',
+    topic: 'Persentase Untung/Rugi & Diskon',
+    story: 'Tokomu mulai ramai! Musim belanja tiba dan pesaing memasang diskon besar-besaran. Hitung persentase untung dan pasang harga diskon dengan cerdas.',
+    target: 'Selesaikan 4 soal persentase & diskon. Ingat, nyawa hanya 2 per level. Hati-hati!',
+    rumus: [
+      '% Untung = Untung ÷ Harga Beli × 100%',
+      '% Rugi = Rugi ÷ Harga Beli × 100%',
+      'Potongan = % Diskon × Harga Awal',
+      'Harga Bersih = Harga Awal − Potongan',
+      'Harga Jual = Harga Beli + Untung'
+    ],
+    gens: [g2a, g2b, g2c, g2d]
+  },
+  {
+    icon: '⚖️', title: 'Gudang & Timbangan',
+    topic: 'Bruto, Netto, dan Tara',
+    story: 'Pesanan grosir menumpuk di gudang. Kamu harus pintar membaca timbangan agar tidak tertipu berat karung dan kemasan.',
+    target: 'Jawab 4 soal timbangan dengan teliti. Perhatikan satuan kg dan persen tara!',
+    rumus: [
+      'Bruto = Netto + Tara',
+      'Netto = Bruto − Tara',
+      'Tara = Bruto − Netto',
+      'Tara (persen) = % Tara × Bruto'
+    ],
+    gens: [g3a, g3b, g3c, g3d]
+  },
+  {
+    icon: '🏦', title: 'Investasi & Modal Bank',
+    topic: 'Bunga Tunggal (Tabungan & Pinjaman)',
+    story: 'Keuntungan toko meningkat! Saatnya mengelola uang: menabung di bank dan meminjam modal untuk membuka cabang baru.',
+    target: 'Selesaikan 4 soal bunga tunggal. Ingat: waktu dalam bulan harus diubah ke tahun!',
+    rumus: [
+      'Bunga = Modal × Suku Bunga × Waktu (tahun)',
+      'Bunga n bulan = Modal × % × (n ÷ 12)',
+      'Total Tabungan = Modal + Bunga',
+      'Angsuran per bulan = (Pinjaman + Bunga) ÷ jumlah bulan'
+    ],
+    gens: [g4a, g4b, g4c, g4d]
+  },
+  {
+    icon: '🧮', title: 'Kasir Pembayar Pajak',
+    topic: 'PPN dan PPh',
+    story: 'Tokomu kini besar dan resmi! Kasir harus memungut PPN dan kamu wajib menyetor pajak penghasilan. Jadilah Raja Pasar yang taat pajak!',
+    target: 'Selesaikan 4 soal pajak untuk menjadi Raja Pasar sejati!',
+    rumus: [
+      'PPN = 11% × Harga sebelum pajak',
+      'Harga + PPN = 111% × Harga awal',
+      'PPh = Tarif × Penghasilan / Omzet'
+    ],
+    gens: [g5a, g5b, g5c, g5d]
+  }
+];
+// ==END-GEN==
+
+/* ================== STATE ================== */
+const S = {
+  name: '', lvl: 0, q: 0, lives: MAX_LIVES, score: 0,
+  correctInLevel: 0, totalCorrect: 0,
+  results: [], current: null, deadline: 0, timerId: null, nextTimeout: null,
+  locked: true, banner: null
+};
+const $ = id => document.getElementById(id);
+const LETTERS = ['A', 'B', 'C', 'D'];
+
+/* ================== SUARA ================== */
+let sndOn = true, AC = null;
+try { sndOn = localStorage.getItem('rajaPasarSnd') !== '0'; } catch (e) { /* abaikan */ }
+function audio(){
+  if (!AC){
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (C){ try { AC = new C(); } catch (e) { AC = null; } }
+  }
+  if (AC && AC.state === 'suspended'){ try { AC.resume(); } catch (e) { /* abaikan */ } }
+  return AC;
+}
+function tone(f, d, type, vol, delay){
+  if (!sndOn) return;
+  const a = audio();
+  if (!a) return;
+  try {
+    const t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + d + 0.03);
+  } catch (e) { /* abaikan */ }
+}
+const sfx = {
+  click: function(){ tone(540, 0.07, 'square', 0.05); },
+  ok: function(){ tone(660, 0.12, 'triangle', 0.16); tone(880, 0.12, 'triangle', 0.16, 0.11); tone(1175, 0.22, 'triangle', 0.16, 0.22); },
+  bad: function(){ tone(220, 0.18, 'sawtooth', 0.09); tone(150, 0.32, 'sawtooth', 0.09, 0.14); },
+  win: function(){ [523, 659, 784, 1047, 784, 1047, 1319].forEach(function(f, i){ tone(f, 0.22, 'triangle', 0.15, i * 0.14); }); },
+  lose: function(){ [392, 330, 262, 196].forEach(function(f, i){ tone(f, 0.28, 'triangle', 0.13, i * 0.2); }); }
+};
+function refreshSound(){
+  ['btnSound', 'btnSound2'].forEach(function(id){
+    const b = $(id);
+    if (!b) return;
+    b.textContent = sndOn ? '🔊' : '🔇';
+    b.setAttribute('aria-pressed', sndOn ? 'false' : 'true');
+    b.setAttribute('aria-label', sndOn ? 'Matikan suara' : 'Nyalakan suara');
+  });
+}
+function toggleSound(){
+  sndOn = !sndOn;
+  try { localStorage.setItem('rajaPasarSnd', sndOn ? '1' : '0'); } catch (e) { /* abaikan */ }
+  refreshSound();
+}
+
+/* ================== MASKOT, BINTANG, LATAR (SVG buatan sendiri) ================== */
+function mascotSVG(who, mood){
+  const girl = who === 'girl';
+  const sad = mood === 'sad';
+  const skin = girl ? '#f6c39a' : '#e8a56f';
+  const shirt = girl ? '#ff6f91' : '#2f80ed';
+  const hc = girl ? '#19a999' : '#23232f';
+  const O = '#5a3410';
+  let s = '<svg viewBox="0 0 120 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maskot toko">';
+  // lengan kanan (melambai atau turun)
+  if (sad){
+    s += '<path d="M90 114 Q103 128 99 144" fill="none" stroke="' + O + '" stroke-width="19" stroke-linecap="round"/>' +
+         '<path d="M90 114 Q103 128 99 144" fill="none" stroke="' + shirt + '" stroke-width="13" stroke-linecap="round"/>' +
+         '<circle cx="99" cy="148" r="8" fill="' + skin + '" stroke="' + O + '" stroke-width="3"/>';
+  } else {
+    s += '<g class="wave" style="transform-origin:90px 114px">' +
+         '<path d="M90 116 Q113 110 111 82" fill="none" stroke="' + O + '" stroke-width="19" stroke-linecap="round"/>' +
+         '<path d="M90 116 Q113 110 111 82" fill="none" stroke="' + shirt + '" stroke-width="13" stroke-linecap="round"/>' +
+         '<circle cx="111" cy="73" r="9" fill="' + skin + '" stroke="' + O + '" stroke-width="3"/></g>';
+  }
+  // lengan kiri
+  s += '<path d="M30 114 Q17 128 21 144" fill="none" stroke="' + O + '" stroke-width="19" stroke-linecap="round"/>' +
+       '<path d="M30 114 Q17 128 21 144" fill="none" stroke="' + shirt + '" stroke-width="13" stroke-linecap="round"/>' +
+       '<circle cx="21" cy="148" r="8" fill="' + skin + '" stroke="' + O + '" stroke-width="3"/>';
+  // badan + celemek + kantong koin
+  s += '<path d="M28 114 Q28 100 46 100 L74 100 Q92 100 92 114 L95 156 L25 156Z" fill="' + shirt + '" stroke="' + O + '" stroke-width="3" stroke-linejoin="round"/>' +
+       '<path d="M41 104 L79 104 L86 156 L34 156Z" fill="#fff6dc" stroke="#d8bf86" stroke-width="2.5" stroke-linejoin="round"/>' +
+       '<rect x="48" y="126" width="24" height="17" rx="4" fill="#ffe27a" stroke="#c9970a" stroke-width="2"/>' +
+       '<text x="60" y="139" text-anchor="middle" font-size="10" font-weight="900" fill="#8a5a00" font-family="Arial,sans-serif">Rp</text>';
+  // kepala
+  if (girl){
+    s += '<path d="M24 68 Q22 16 60 16 Q98 16 96 68 Q96 100 80 111 L40 111 Q24 100 24 68Z" fill="' + hc + '" stroke="' + O + '" stroke-width="3" stroke-linejoin="round"/>' +
+         '<ellipse cx="60" cy="68" rx="27" ry="29" fill="' + skin + '" stroke="' + O + '" stroke-width="3"/>' +
+         '<path d="M31 60 Q35 30 60 30 Q85 30 89 60 Q78 43 60 43 Q42 43 31 60Z" fill="' + hc + '"/>';
+  } else {
+    s += '<circle cx="31" cy="68" r="6" fill="' + skin + '" stroke="' + O + '" stroke-width="3"/><circle cx="89" cy="68" r="6" fill="' + skin + '" stroke="' + O + '" stroke-width="3"/>' +
+         '<ellipse cx="60" cy="66" rx="28" ry="30" fill="' + skin + '" stroke="' + O + '" stroke-width="3"/>' +
+         '<path d="M32 46 Q33 18 60 18 Q87 18 88 46 Q60 38 32 46Z" fill="' + hc + '" stroke="' + O + '" stroke-width="3" stroke-linejoin="round"/>' +
+         '<rect x="33" y="43" width="54" height="6" rx="3" fill="#e0aa1a"/>';
+  }
+  // wajah
+  const ey = girl ? 66 : 64;
+  s += '<ellipse cx="49" cy="' + ey + '" rx="4.8" ry="6.6" fill="#2b1b17"/><circle cx="50.8" cy="' + (ey - 2.6) + '" r="1.9" fill="#fff"/>' +
+       '<ellipse cx="71" cy="' + ey + '" rx="4.8" ry="6.6" fill="#2b1b17"/><circle cx="72.8" cy="' + (ey - 2.6) + '" r="1.9" fill="#fff"/>' +
+       '<circle cx="40" cy="' + (ey + 11) + '" r="5" fill="#ff7b7b" opacity=".45"/><circle cx="80" cy="' + (ey + 11) + '" r="5" fill="#ff7b7b" opacity=".45"/>';
+  if (sad){
+    s += '<path d="M42 ' + (ey - 12) + ' L55 ' + (ey - 9) + '" stroke="' + O + '" stroke-width="3" stroke-linecap="round"/><path d="M78 ' + (ey - 12) + ' L65 ' + (ey - 9) + '" stroke="' + O + '" stroke-width="3" stroke-linecap="round"/>' +
+         '<path d="M50 ' + (ey + 20) + ' Q60 ' + (ey + 11) + ' 70 ' + (ey + 20) + '" fill="none" stroke="#7a2a1a" stroke-width="3.5" stroke-linecap="round"/>' +
+         '<path d="M41 ' + (ey + 4) + ' q-5 9 0 12 q5 -3 0 -12z" fill="#7fd4ff" stroke="#3b9ad8" stroke-width="1.5"/>';
+  } else {
+    s += '<path d="M47 ' + (ey + 10) + ' Q60 ' + (ey + 28) + ' 73 ' + (ey + 10) + ' Z" fill="#8a2230" stroke="#6a1522" stroke-width="2.5" stroke-linejoin="round"/>' +
+         '<path d="M53 ' + (ey + 18) + ' Q60 ' + (ey + 14) + ' 67 ' + (ey + 18) + ' Q60 ' + (ey + 24) + ' 53 ' + (ey + 18) + 'Z" fill="#ff8aa0"/>';
+  }
+  return s + '</svg>';
+}
+function drawMascots(){
+  const els = document.querySelectorAll('.mascot[data-who]');
+  for (let i = 0; i < els.length; i++) els[i].innerHTML = mascotSVG(els[i].getAttribute('data-who'), els[i].getAttribute('data-mood') || 'happy');
+}
+function starSVG(on){
+  return '<svg class="' + (on ? 'on' : 'off') + '" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+    '<polygon points="50,5 62,37 96,38 69,59 79,92 50,73 21,92 31,59 4,38 38,37" fill="url(#' + (on ? 'gStarOn' : 'gStarOff') + ')" stroke="' + (on ? '#b86a00' : '#6e7794') + '" stroke-width="6" stroke-linejoin="round"/>' +
+    (on ? '<polygon points="50,17 57,38 78,40 62,52 67,72 50,61" fill="#fff" opacity=".35"/>' : '') + '</svg>';
+}
+function buildScene(){
+  const cloud = function(cls, x, y, sc){
+    return '<g transform="translate(' + x + ',' + y + ') scale(' + sc + ')"><g class="cloud ' + cls + '" fill="#fff" opacity=".95">' +
+      '<ellipse cx="0" cy="0" rx="70" ry="26"/><ellipse cx="-42" cy="8" rx="40" ry="20"/><ellipse cx="46" cy="7" rx="46" ry="22"/><ellipse cx="8" cy="-18" rx="38" ry="24"/></g></g>';
+  };
+  const stall = function(x, y, sc, f1, f2){
+    return '<g transform="translate(' + x + ',' + y + ') scale(' + sc + ')">' +
+      '<rect x="-52" y="-6" width="104" height="54" rx="4" fill="#d89a4f" stroke="#7a4a14" stroke-width="3"/>' +
+      '<path d="M-64 -6 L-50 -44 L50 -44 L64 -6Z" fill="url(#stripeP)" stroke="#7a4a14" stroke-width="3" stroke-linejoin="round"/>' +
+      '<circle cx="-28" cy="8" r="9" fill="' + f1 + '"/><circle cx="-8" cy="10" r="9" fill="' + f2 + '"/><circle cx="14" cy="8" r="9" fill="' + f1 + '"/><circle cx="34" cy="10" r="9" fill="' + f2 + '"/>' +
+      '<rect x="-52" y="28" width="104" height="8" fill="#a8672a"/></g>';
+  };
+  const tree = function(x, y, sc){
+    return '<g transform="translate(' + x + ',' + y + ') scale(' + sc + ')"><rect x="-7" y="-10" width="14" height="46" rx="3" fill="#8a5a2b"/>' +
+      '<circle cx="0" cy="-30" r="34" fill="#3fae4a"/><circle cx="-26" cy="-14" r="24" fill="#4cc058"/><circle cx="26" cy="-14" r="24" fill="#4cc058"/></g>';
+  };
+  let h = '<defs><pattern id="stripeP" width="24" height="10" patternUnits="userSpaceOnUse"><rect width="12" height="10" fill="#e63946"/><rect x="12" width="12" height="10" fill="#fff"/></pattern></defs>';
+  h += '<circle cx="1010" cy="150" r="124" fill="#fff6a8" opacity=".3"/><circle cx="1010" cy="150" r="76" fill="#fff3a0"/>';
+  h += cloud('c1', 190, 150, 1) + cloud('c2', 640, 110, .8) + cloud('c3', 880, 260, .6);
+  h += '<path d="M0 560 Q200 480 430 545 T830 520 T1200 505 L1200 800 L0 800Z" fill="#93dd7b"/>';
+  h += tree(70, 560, 1.1) + tree(1130, 540, 1);
+  h += '<path d="M0 650 Q260 570 540 640 T1200 610 L1200 800 L0 800Z" fill="#62c75a"/>';
+  h += stall(190, 650, 1.1, '#ff5a5f', '#ffc933') + stall(1010, 635, 1.1, '#7bd957', '#ff8c42');
+  h += tree(380, 640, .8) + tree(840, 630, .85);
+  h += '<path d="M0 730 Q300 700 600 730 T1200 720 L1200 800 L0 800Z" fill="#4fb34f"/>';
+  // bunting
+  h += '<path d="M0 8 Q300 96 600 8 Q900 96 1200 8" fill="none" stroke="#6b4a22" stroke-width="3"/>';
+  const cols = ['#e63946', '#ffd23f', '#3ddc84', '#4fa3ff', '#ff8c42'];
+  let k = 0;
+  for (let seg = 0; seg < 2; seg++){
+    const x0 = seg * 600, x1 = x0 + 600, cx = x0 + 300;
+    for (let i = 1; i <= 9; i++){
+      const t = i / 10;
+      const x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1;
+      const y = (1 - t) * (1 - t) * 8 + 2 * (1 - t) * t * 96 + t * t * 8;
+      h += '<polygon points="' + (x - 17) + ',' + (y - 1) + ' ' + (x + 17) + ',' + (y - 1) + ' ' + x + ',' + (y + 34) + '" fill="' + cols[k % cols.length] + '" stroke="#6b4a22" stroke-width="2" stroke-linejoin="round"/>';
+      k++;
+    }
+  }
+  $('sceneSvg').innerHTML = h;
+}
+
+
+function getBest(){ try { return parseInt(localStorage.getItem('rajaPasarBest'), 10) || 0; } catch (e) { return 0; } }
+function setBest(v){ try { localStorage.setItem('rajaPasarBest', String(v)); } catch (e) { /* abaikan */ } }
+
+function show(id){
+  const screens = document.querySelectorAll('.screen');
+  for (let i = 0; i < screens.length; i++) screens[i].classList.remove('active');
+  $(id).classList.add('active');
+  const hud = $('hud');
+  if (id === 'screen-level' || id === 'screen-game') hud.classList.remove('hidden');
+  else hud.classList.add('hidden');
+  window.scrollTo(0, 0);
+}
+
+function updateHud(){
+  $('hudLevel').textContent = 'Level ' + (S.lvl + 1) + '/5';
+  $('hudHearts').textContent = '❤️'.repeat(Math.max(0, S.lives)) + '🖤'.repeat(Math.max(0, MAX_LIVES - S.lives));
+  $('hudScore').textContent = '💰 ' + group(S.score);
+  $('gameScore').textContent = '💰 ' + group(S.score);
+}
+
+function stars(n){ return '⭐'.repeat(n) + '☆'.repeat(3 - n); }
+// 4 soal -> bintang: 4 benar=3, 3 benar=2, 1-2 benar=1, 0=0
+function starsFor(c){ return c >= QPL ? 3 : (c === QPL - 1 ? 2 : (c >= 1 ? 1 : 0)); }
+
+/* ================== FLOW ================== */
+function resetGame(){
+  stopTimer();
+  clearTimeout(S.nextTimeout);
+  S.lvl = 0; S.q = 0; S.lives = MAX_LIVES; S.score = 0; S.levelStart = 0;
+  S.correctInLevel = 0; S.totalCorrect = 0;
+  S.results = []; S.current = null; S.locked = true; S.banner = null;
+}
+
+function startGame(){
+  const name = $('nameInput').value.trim();
+  if (!name){
+    $('nameError').classList.remove('hidden');
+    const inp = $('nameInput');
+    const pl = $('namePlate');
+    pl.classList.remove('shake'); void pl.offsetWidth; pl.classList.add('shake');
+    inp.focus();
+    return;
+  }
+  $('nameError').classList.add('hidden');
+  S.name = name;
+  resetGame();
+  showLevelIntro();
+}
+
+function showLevelIntro(){
+  const L = LEVELS[S.lvl];
+  S.lives = MAX_LIVES;
+  updateHud();
+  // peta level (tile hijau berbintang)
+  const map = $('levelMap');
+  map.innerHTML = '';
+  for (let i = 0; i < LEVELS.length; i++){
+    const node = document.createElement('div');
+    let cls = 'locked';
+    if (i < S.lvl) cls = 'done';
+    else if (i === S.lvl) cls = 'current';
+    node.className = 'node ' + cls;
+    if (cls === 'locked'){
+      node.innerHTML = '<span class="num">🔒</span>';
+      node.setAttribute('aria-label', 'Level ' + (i + 1) + ' terkunci');
+    } else {
+      const st = (S.results[i] && S.results[i].stars) || 0;
+      let html = '<span class="num">' + (i + 1) + '</span><span class="stars">';
+      for (let k = 0; k < 3; k++) html += '<i class="' + (k < st ? 'on' : '') + '">★</i>';
+      node.innerHTML = html + '</span>';
+      node.setAttribute('aria-label', 'Level ' + (i + 1) + ', ' + st + ' bintang');
+    }
+    map.appendChild(node);
+  }
+  const banner = $('levelBanner');
+  if (S.banner){
+    banner.textContent = S.banner;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+  $('lvIcon').textContent = L.icon;
+  $('lvNum').textContent = 'Level ' + (S.lvl + 1) + ' dari 5';
+  $('lvMascot').innerHTML = mascotSVG(S.lvl % 2 ? 'girl' : 'boy', 'happy');
+  $('lvTitle').textContent = L.title;
+  $('lvStory').textContent = 'Manajer ' + S.name + ', ' + L.story.charAt(0).toLowerCase() + L.story.slice(1);
+  $('lvTarget').textContent = L.target;
+  $('lvTopic').textContent = L.topic;
+  const ul = $('lvRumus');
+  ul.innerHTML = '';
+  for (let i = 0; i < L.rumus.length; i++){
+    const li = document.createElement('li');
+    li.textContent = L.rumus[i];
+    ul.appendChild(li);
+  }
+  show('screen-level');
+}
+
+function startLevel(){
+  S.levelStart = S.score;
+  S.q = 0;
+  S.correctInLevel = 0;
+  loadQuestion();
+}
+
+function loadQuestion(){
+  const L = LEVELS[S.lvl];
+  const q = L.gens[S.q]();
+  S.current = q;
+  S.locked = false;
+  updateHud();
+  $('qProgress').textContent = 'Soal ' + (S.q + 1) + ' / ' + QPL + ' • ' + L.title;
+  $('qText').textContent = q.text;
+  $('qMascot').innerHTML = mascotSVG((S.lvl + S.q) % 2 ? 'girl' : 'boy', 'happy');
+  $('feedback').classList.add('hidden');
+  const box = $('options');
+  box.innerHTML = '';
+  for (let i = 0; i < q.options.length; i++){
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.type = 'button';
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = LETTERS[i];
+    const txt = document.createElement('span');
+    txt.textContent = q.options[i];
+    b.appendChild(badge); b.appendChild(txt);
+    (function(idx){ b.addEventListener('click', function(){ answer(idx); }); })(i);
+    box.appendChild(b);
+  }
+  show('screen-game');
+  startTimer();
+}
+
+/* ================== TIMER ================== */
+function startTimer(){
+  stopTimer();
+  S.deadline = Date.now() + TIME * 1000;
+  updateTimer();
+  S.timerId = setInterval(updateTimer, 100);
+}
+function stopTimer(){
+  if (S.timerId){ clearInterval(S.timerId); S.timerId = null; }
+}
+function updateTimer(){
+  const left = Math.max(0, (S.deadline - Date.now()) / 1000);
+  const fill = $('timerFill');
+  const txt = $('timerText');
+  fill.style.width = (left / TIME * 100) + '%';
+  txt.textContent = '⏱ ' + Math.ceil(left);
+  const danger = left <= 10;
+  fill.classList.toggle('danger', danger);
+  txt.classList.toggle('danger', danger);
+  if (left <= 0){
+    stopTimer();
+    timeUp();
+  }
+}
+
+/* ================== JAWABAN ================== */
+function optionButtons(){ return $('options').querySelectorAll('.opt'); }
+function lockOptions(){
+  const bs = optionButtons();
+  for (let i = 0; i < bs.length; i++) bs[i].disabled = true;
+}
+
+function answer(i){
+  if (S.locked) return;
+  S.locked = true;
+  stopTimer();
+  const q = S.current;
+  const bs = optionButtons();
+  lockOptions();
+  if (i === q.correct){
+    const gain = POIN;
+    S.score += gain;
+    S.correctInLevel++;
+    S.totalCorrect++;
+    bs[i].classList.add('correct');
+    const fb = $('feedback');
+    fb.textContent = '✅ Benar! +' + gain + ' poin';
+    sfx.ok();
+    fb.classList.remove('hidden');
+    updateHud();
+    scoreFx(gain);
+    S.nextTimeout = setTimeout(nextQuestion, 1500);
+  } else {
+    bs[i].classList.add('wrong');
+    bs[q.correct].classList.add('correct');
+    sfx.bad();
+    S.lives--;
+    updateHud();
+    S.nextTimeout = setTimeout(function(){ openModal(false); }, 800);
+  }
+}
+
+function scoreFx(gain){
+  const h = $('hudScore');
+  h.classList.remove('bump'); void h.offsetWidth; h.classList.add('bump');
+  const f = document.createElement('div');
+  f.className = 'float-score';
+  f.textContent = '+' + gain;
+  document.body.appendChild(f);
+  setTimeout(function(){ if (f.parentNode) f.parentNode.removeChild(f); }, 1300);
+}
+
+function timeUp(){
+  if (S.locked) return;
+  S.locked = true;
+  lockOptions();
+  const bs = optionButtons();
+  bs[S.current.correct].classList.add('correct');
+  sfx.bad();
+  S.lives--;
+  updateHud();
+  S.nextTimeout = setTimeout(function(){ openModal(true); }, 800);
+}
+
+/* ================== MODAL PEMBAHASAN ================== */
+function openModal(isTimeout){
+  const q = S.current;
+  const over = S.lives <= 0;
+  $('mIcon').innerHTML = mascotSVG((S.lvl + S.q) % 2 ? 'girl' : 'boy', 'sad');
+  $('mTitle').textContent = isTimeout ? 'Waktu habis!' : 'Ups, belum tepat!';
+  $('mAnswer').textContent = 'Jawaban benar: ' + q.answerText;
+  const ex = $('mExplain');
+  ex.innerHTML = '';
+  const head = document.createElement('p');
+  head.textContent = '📖 Pembahasan:';
+  head.style.fontWeight = '800';
+  ex.appendChild(head);
+  for (let i = 0; i < q.explain.length; i++){
+    const p = document.createElement('p');
+    let line = q.explain[i];
+    if (line.charAt(0) === '@'){ line = line.slice(1); p.className = 'formula'; }
+    p.textContent = line;
+    ex.appendChild(p);
+  }
+  const life = document.createElement('p');
+  life.style.marginTop = '8px';
+  life.textContent = over ? 'Nyawa habis. Tokomu terpaksa tutup...' : 'Sisa nyawa: ' + S.lives + ' ❤️';
+  ex.appendChild(life);
+  $('mNext').textContent = over ? 'Lihat Hasil' : 'Lanjut ▶';
+  $('modal').classList.remove('hidden');
+  $('mNext').focus();
+}
+
+function closeModal(){
+  $('modal').classList.add('hidden');
+  if (S.lives <= 0) endGame(false);
+  else nextQuestion();
+}
+
+/* ================== LANJUT / SELESAI ================== */
+function nextQuestion(){
+  S.q++;
+  if (S.q >= QPL) finishLevel();
+  else loadQuestion();
+}
+
+function finishLevel(){
+  const n = S.correctInLevel;
+  const st = starsFor(n);
+  S.results[S.lvl] = { stars: st, correct: n, failed: false, pts: S.score - S.levelStart };
+  if (S.lvl >= LEVELS.length - 1){
+    endGame(true);
+    return;
+  }
+  S.banner = '🎉 Level ' + (S.lvl + 1) + ' selesai! ' + stars(st) + ' (' + n + '/' + QPL + ' benar, +' + (S.score - S.levelStart) + ' poin).';
+  S.lvl++;
+  showLevelIntro();
+}
+
+function endGame(win){
+  stopTimer();
+  clearTimeout(S.nextTimeout);
+  if (!win){
+    S.results[S.lvl] = { stars: 0, correct: S.correctInLevel, failed: true, pts: S.score - S.levelStart };
+  }
+  let totalStars = 0;
+  for (let i = 0; i < S.results.length; i++) if (S.results[i]) totalStars += S.results[i].stars;
+
+  let rank;
+  if (win){
+    if (totalStars >= 14) rank = 'Raja Pasar 👑';
+    else if (totalStars >= 11) rank = 'Juragan Sukses 💼';
+    else rank = 'Pedagang Handal 🛒';
+  } else {
+    rank = totalStars >= 4 ? 'Pedagang Berpengalaman 🧺' : 'Pedagang Pemula 🌱';
+  }
+
+  let s3 = totalStars >= 13 ? 3 : (totalStars >= 8 ? 2 : (totalStars >= 1 ? 1 : 0));
+  if (win && s3 < 1) s3 = 1;
+  $('resIcon').innerHTML = starSVG(s3 >= 1) + starSVG(s3 >= 2) + starSVG(s3 >= 3);
+  $('resMascot').innerHTML = mascotSVG(win ? 'girl' : 'boy', win ? 'happy' : 'sad');
+  const rib = $('resRibbon');
+  rib.className = 'ribbon' + (win ? '' : ' gray');
+  rib.firstChild.textContent = win ? 'Misi Selesai!' : 'Game Over';
+  $('resTitle').textContent = win ? 'Selamat, ' + S.name + '! Tokomu Jadi Raja Pasar!' : 'Game Over, ' + S.name + '...';
+  $('resRank').textContent = 'Predikat: ' + rank;
+  $('resScore').textContent = group(S.score);
+  $('resCorrect').textContent = S.totalCorrect + '/20';
+  $('resStars').textContent = totalStars + '/15';
+
+  const wrap = $('resLevels');
+  wrap.innerHTML = '';
+  for (let i = 0; i < LEVELS.length; i++){
+    const row = document.createElement('div');
+    row.className = 'res-row';
+    const l = document.createElement('span');
+    l.textContent = LEVELS[i].icon + ' Lv ' + (i + 1) + ' ' + LEVELS[i].title;
+    const r = document.createElement('span');
+    r.className = 'st';
+    const res = S.results[i];
+    if (!res) r.textContent = '🔒 Belum dimainkan';
+    else if (res.failed) r.textContent = '❌ Gugur (' + res.correct + '/' + QPL + ') • 💰 ' + group(res.pts);
+    else r.textContent = stars(res.stars) + ' • 💰 ' + group(res.pts);
+    row.appendChild(l); row.appendChild(r);
+    wrap.appendChild(row);
+  }
+
+  const best = getBest();
+  if (S.score > best){
+    setBest(S.score);
+    $('resBest').textContent = '🎖️ Rekor baru: ' + group(S.score) + ' poin!';
+  } else {
+    $('resBest').textContent = 'Rekor terbaik: ' + group(best) + ' poin';
+  }
+  show('screen-result');
+  if (win){ confetti(); sfx.win(); } else { sfx.lose(); }
+}
+
+function confetti(){
+  const em = ['🎉', '⭐', '💰', '🪙', '✨'];
+  for (let i = 0; i < 30; i++){
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.textContent = em[i % em.length];
+    c.style.left = (Math.random() * 100) + 'vw';
+    c.style.animationDuration = (2 + Math.random() * 2.5) + 's';
+    c.style.animationDelay = (Math.random() * 0.8) + 's';
+    document.body.appendChild(c);
+    (function(el){ setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 5500); })(c);
+  }
+}
+
+function refreshBest(){
+  const b = getBest();
+  $('bestScore').textContent = b > 0 ? '🎖️ Rekor tertinggi: ' + group(b) + ' poin' : '';
+}
+
+/* ================== EVENT ================== */
+$('btnStart').addEventListener('click', function(){ audio(); startGame(); });
+$('btnSound').addEventListener('click', toggleSound);
+$('btnSound2').addEventListener('click', toggleSound);
+$('btnInfo').addEventListener('click', function(){ $('infoModal').classList.remove('hidden'); $('infoClose').focus(); });
+$('infoClose').addEventListener('click', function(){ $('infoModal').classList.add('hidden'); });
+document.addEventListener('click', function(e){
+  if (e.target.closest && e.target.closest('.btn, .btn-play, .icon-btn')) sfx.click();
+});
+$('nameInput').addEventListener('keydown', function(e){ if (e.key === 'Enter') startGame(); });
+$('nameInput').addEventListener('input', function(){ $('nameError').classList.add('hidden'); });
+$('btnLevelStart').addEventListener('click', startLevel);
+$('mNext').addEventListener('click', closeModal);
+$('btnAgain').addEventListener('click', function(){
+  resetGame();
+  showLevelIntro();
+});
+$('btnMenu').addEventListener('click', function(){
+  resetGame();
+  refreshBest();
+  show('screen-welcome');
+});
+document.addEventListener('keydown', function(e){
+  if (!$('screen-game').classList.contains('active')) return;
+  if (!$('modal').classList.contains('hidden')) return;
+  if (!$('infoModal').classList.contains('hidden')) return;
+  const k = e.key.toLowerCase();
+  let idx = -1;
+  if (k === 'a' || k === '1') idx = 0;
+  else if (k === 'b' || k === '2') idx = 1;
+  else if (k === 'c' || k === '3') idx = 2;
+  else if (k === 'd' || k === '4') idx = 3;
+  if (idx >= 0) answer(idx);
+});
+
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape' && !$('infoModal').classList.contains('hidden')) $('infoModal').classList.add('hidden');
+});
+buildScene();
+drawMascots();
+refreshSound();
+refreshBest();
+})();
+</script>
+</body>
+</html>
